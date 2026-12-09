@@ -10,7 +10,7 @@ Frame status (thresholds.yaml, labels.release):
 
     consensus             reference refinement converged and the two solvers agree
     disputed              refinement converged, solvers disagree
-    unreliable_reference  refinement did not converge
+    unreliable_reference  refinement did not converge (v6: either solver's)
 
 The consensus subspace of dimension k is spanned by the top-k eigenvectors of
 (P_icp + P_gicp) / 2, the mean of the two solvers' orthogonal projectors. It is
@@ -123,7 +123,10 @@ def build_frames(labeler_csv: Path, subspaces_csv: Path, max_angle_deg: float) -
         if agree != (r["solvers_agree"] == "1"):
             raise ValueError(f"frame {idx}: recomputed agreement ({angle:.3f} deg) "
                              f"differs from the labeler's ({r['subspace_angle_deg']})")
-        status = frame_status(r["refine_converged"] == "1", agree)
+        converged = r["refine_converged"] == "1"
+        if "icp_refine_converged" in r:  # thresholds v6: one reference per solver
+            converged = converged and r["icp_refine_converged"] == "1"
+        status = frame_status(converged, agree)
         basis = consensus_subspace(bases["icp"], bases["gicp"]) if status == CONSENSUS else None
         frames.append(Frame(idx, float(r["stamp"]), status,
                             ks["icp"] if basis is not None else None, basis, ks, bases))
@@ -135,13 +138,17 @@ _PASS_THROUGH = (["stamp", "map_points", "coverage", "refine_converged", "refine
                  + [f"{s}_eig{i}" for s in SOLVERS for i in range(DIM)]
                  + [f"{s}_rms_{a}" for s in SOLVERS for a in AXES])
 _ROBUST = ["robust_icp_k", "robust_gicp_k", "robust_subspace_angle_deg", "robust_solvers_agree"]
+_PER_SOLVER = ["icp_refine_converged", "icp_refine_trans_m", "icp_refine_rot_deg",
+               "ref_offset_trans_m", "ref_offset_rot_deg"]
 
 
 def write_release(frames: list[Frame], rows: list[dict[str, str]], out_dir: Path,
                   meta: dict[str, Any], min_projection: float) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     robust = all(c in rows[0] for c in _ROBUST)
-    cols = ["index", "status", "k", "consensus_axes"] + _PASS_THROUGH + (_ROBUST if robust else [])
+    per_solver = all(c in rows[0] for c in _PER_SOLVER)
+    cols = (["index", "status", "k", "consensus_axes"] + _PASS_THROUGH + (_ROBUST if robust else [])
+            + (_PER_SOLVER if per_solver else []))
     with open(out_dir / "labels.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f, lineterminator="\n")
         w.writerow(cols)

@@ -187,11 +187,17 @@ double prepared_coverage(const PreparedCloud& map, const PreparedCloud& scan,
 
 RefinedPose refine_pose(const PreparedCloud& map, const PreparedCloud& scan,
                         const Eigen::Isometry3d& T_init, const LabelConfig& config) {
+  return refine_pose(map, scan, T_init, config, Solver::GICP);
+}
+
+RefinedPose refine_pose(const PreparedCloud& map, const PreparedCloud& scan,
+                        const Eigen::Isometry3d& T_init, const LabelConfig& config, Solver solver) {
   const auto& target = map.cloud;
   const auto& tree = map.tree;
   const auto& source = scan.cloud;
   small_gicp::RegistrationSetting s;
-  s.type = small_gicp::RegistrationSetting::GICP;
+  s.type = solver == Solver::GICP ? small_gicp::RegistrationSetting::GICP
+                                  : small_gicp::RegistrationSetting::PLANE_ICP;
   s.max_iterations = config.max_iterations;
   s.num_threads = std::max(1, config.num_threads);
   RefinedPose out;
@@ -249,11 +255,17 @@ DualSolverLabel label_frame_dual(const std::vector<Eigen::Vector3d>& map,
 DualSolverLabel label_frame_dual(const PreparedCloud& map, const PreparedCloud& scan,
                                  const Eigen::Isometry3d& T_map_sensor, LabelConfig config,
                                  double max_agreement_angle_deg) {
+  return label_frame_dual(map, scan, T_map_sensor, T_map_sensor, config, max_agreement_angle_deg);
+}
+
+DualSolverLabel label_frame_dual(const PreparedCloud& map, const PreparedCloud& scan,
+                                 const Eigen::Isometry3d& T_icp, const Eigen::Isometry3d& T_gicp,
+                                 LabelConfig config, double max_agreement_angle_deg) {
   DualSolverLabel out;
   config.solver = Solver::PointToPlaneICP;
-  out.point_to_plane_icp = label_frame(map, scan, T_map_sensor, config);
+  out.point_to_plane_icp = label_frame(map, scan, T_icp, config);
   config.solver = Solver::GICP;  // Same seed, so both solvers see identical offsets.
-  out.gicp = label_frame(map, scan, T_map_sensor, config);
+  out.gicp = label_frame(map, scan, T_gicp, config);
   out.subspace_angle_deg = max_principal_angle_deg(out.point_to_plane_icp.degenerate_basis,
                                                    out.gicp.degenerate_basis);
   out.solvers_agree = out.subspace_angle_deg <= max_agreement_angle_deg;

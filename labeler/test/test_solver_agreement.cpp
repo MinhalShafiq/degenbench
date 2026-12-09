@@ -98,3 +98,34 @@ INSTANTIATE_TEST_SUITE_P(BothSolvers, InformationTest,
 
 }  // namespace
 }  // namespace degenbench
+
+namespace degenbench {
+namespace {
+
+// Thresholds v6: a reference that sits off a solver's own minimum makes the
+// zero-centred second moment report the offset as degeneracy, even where the
+// geometry constrains everything. Refining one reference per solver removes it.
+TEST(PerSolverReferenceTest, BiasedReferenceIsFixedByPerSolverRefinement) {
+  const AnalyticScene scene = make_corner_scene();
+  LabelConfig config;
+  config.num_samples = 60;
+  const PreparedCloud map = prepare(scene.map, config);
+  const PreparedCloud scan = prepare(scene.scan, config);
+  Eigen::Isometry3d biased = scene.T_map_sensor;
+  biased.translation().z() += 0.15;  // constrained direction, beyond the 0.10 m threshold
+
+  const DualSolverLabel shared = label_frame_dual(map, scan, biased, config);
+  EXPECT_GE(shared.point_to_plane_icp.num_degenerate, 1) << "bias should look like degeneracy";
+  EXPECT_GE(shared.gicp.num_degenerate, 1);
+
+  const RefinedPose r_icp = refine_pose(map, scan, biased, config, Solver::PointToPlaneICP);
+  const RefinedPose r_gicp = refine_pose(map, scan, biased, config, Solver::GICP);
+  ASSERT_TRUE(r_icp.converged && r_gicp.converged);
+  const DualSolverLabel fair = label_frame_dual(map, scan, r_icp.T_map_sensor, r_gicp.T_map_sensor, config);
+  EXPECT_EQ(fair.point_to_plane_icp.num_degenerate, 0);
+  EXPECT_EQ(fair.gicp.num_degenerate, 0);
+  EXPECT_TRUE(fair.solvers_agree);
+}
+
+}  // namespace
+}  // namespace degenbench

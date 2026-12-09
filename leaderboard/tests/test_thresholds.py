@@ -57,3 +57,11 @@ def test_labeler_defaults_match_thresholds():
     mc = thresholds.load()["labels"]["monte_carlo"]
     assert float(re.search(r"max_offset_trans = ([0-9.]+)", header).group(1)) == mc["max_offset_trans_m"]
     assert float(re.search(r"max_offset_rot = ([0-9.]+) \* M_PI", header).group(1)) == mc["max_offset_rot_deg"]
+
+
+def test_labeler_reference_default_matches_thresholds():
+    import re
+    from pathlib import Path
+    tool = (Path(__file__).resolve().parents[2] / "labeler/tools/label_sequence.cpp").read_text()
+    default = re.search(r'std::string reference = "([a-z-]+)";', tool).group(1)
+    assert default.replace("-", "_") == thresholds.load()["labels"]["monte_carlo"]["reference"]

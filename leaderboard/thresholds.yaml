@@ -4,7 +4,7 @@
 # separate, dated commit with its reason in the message, and results must be
 # reported against the version that was in force when they were produced.
 
-version: 5
+version: 6
 
 # Version history
 # - 1 (2026-11-09): initial pre-registration.
@@ -43,6 +43,17 @@ version: 5
 #   directions are not geometric (docs/results/2026-11-12-detector-leaderboard-v0.1.md);
 #   pooling Corridor01 gives calibration geometric positives. The calibration
 #   rule itself is unchanged. Labels and every pass condition are unchanged.
+# - 6 (2026-12-09): one reference pose per solver, fixed before any data of the
+#   new held-out sequences has been processed. Reason: on Floor01 (held out
+#   under v5) ICP converged tightly to a pose 14-20 cm below the GICP-refined
+#   shared reference, and the zero-centred second moment counted that offset
+#   as degeneracy (docs/results/2026-11-12-subt-mrs-floor01-held-out.md). Each
+#   solver is now probed around the ground truth refined with that same
+#   solver; a frame's reference is unreliable if either refinement fails.
+#   Offsets, thresholds, the second moment and every pass condition are
+#   unchanged. Floor01 moves to development (it motivated this change);
+#   SubT-MRS Corridor02 and FusionPortableV2 ugv_campus00 (the first Ouster
+#   sequence) become held out.
 
 # ---------------------------------------------------------------------------
 # Label generation
@@ -53,15 +64,19 @@ labels:
     frame_rate_hz: 1.0
     max_offset_trans_m: 0.2     # uniform per axis
     max_offset_rot_deg: 4.0     # uniform per axis
+    # v6: each solver is probed around the ground truth refined with that
+    # solver (coarse to fine, as before), not around one GICP-refined pose.
+    reference: per_solver
   # Secondary output, not the label: whether each solver recovers from the
   # wider v1 offsets. Reported per frame, never used for pass/fail.
   robustness_probe:
     max_offset_trans_m: 0.5
     max_offset_rot_deg: 5.0
   evaluation:
-    development_sequences: [subt_mrs/laurel_caverns_handheld3, subt_mrs/corridor01]
-    held_out_sequences: [subt_mrs/floor01, subt_mrs/corridor02]
-    # Earlier rounds, for the record: v2-v4 held out subt_mrs/corridor01.
+    development_sequences: [subt_mrs/laurel_caverns_handheld3, subt_mrs/corridor01, subt_mrs/floor01]
+    held_out_sequences: [subt_mrs/corridor02, fusionportable_v2/ugv_campus00]
+    # Earlier rounds, for the record: v2-v4 held out subt_mrs/corridor01;
+    # v5 held out subt_mrs/floor01 (and subt_mrs/corridor02, not yet run).
   # A direction is degenerate when the RMS final registration error along it,
   # in threshold-normalized coordinates (t / 0.10 m, r / 2 deg), exceeds 1.
   degeneracy_threshold:

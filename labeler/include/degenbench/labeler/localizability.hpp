@@ -113,6 +113,14 @@ DualSolverLabel label_frame_dual(const PreparedCloud& map, const PreparedCloud& 
                                  const Eigen::Isometry3d& T_map_sensor, LabelConfig config,
                                  double max_agreement_angle_deg = 15.0);
 
+/// As above, but each solver is probed around its own reference pose
+/// (thresholds v6). With one shared reference refined by one solver, the other
+/// solver's final errors include the offset between the two solvers' minima,
+/// which the zero-centred second moment counts as degeneracy.
+DualSolverLabel label_frame_dual(const PreparedCloud& map, const PreparedCloud& scan,
+                                 const Eigen::Isometry3d& T_icp, const Eigen::Isometry3d& T_gicp,
+                                 LabelConfig config, double max_agreement_angle_deg = 15.0);
+
 /// Run the probe with point-to-plane ICP and GICP on the same offsets. They agree
 /// when the subspace angle is at most `max_agreement_angle_deg` (pre-registered:
 /// 15 deg); disagreeing frames are flagged, never dropped.
@@ -136,6 +144,11 @@ struct RefinedPose {
 
 RefinedPose refine_pose(const PreparedCloud& map, const PreparedCloud& scan,
                         const Eigen::Isometry3d& T_init, const LabelConfig& config);
+
+/// Refinement with a chosen solver (the overload above uses GICP). Thresholds v6
+/// refines one reference per solver.
+RefinedPose refine_pose(const PreparedCloud& map, const PreparedCloud& scan,
+                        const Eigen::Isometry3d& T_init, const LabelConfig& config, Solver solver);
 
 /// Fraction of prepared scan points within `max_distance` of the prepared map
 /// at `T_map_sensor` (see map_coverage in map.hpp).
