@@ -137,14 +137,35 @@ on unseen data: mark such frames unreliable by the size of the reference
 correction, not only by whether the refinement converged. On Corridor02 a
 0.5 m cut would remove 43% of the false free labels and 5% of the others.
 
-## Not yet done
+## Not yet done: FusionPortableV2 `ugv_campus00` (held out, not labelled)
 
-- **FusionPortableV2 `ugv_campus00`** (Ouster OS1-128, held out) is not
-  labelled.
-  - Clock: −4.4 ms, correlation 0.997.
-  - The hand-eye rotation (yaw −75.8 ± 0.9°) differs from the 85.4° estimated
-    on `ugv_parking02`.
-  - The map alignment is weak and ambiguous. The best candidate scores 49.5%
-    inliers against 66–74% for the correct SubT-MRS alignments, so the
-    campus map may not cover this route.
-  - Its result decides whether the sequence can enter v0.4.
+This is the first Ouster OS1-128 sequence. Preparation:
+
+| Item | Value |
+| --- | --- |
+| Clock | −4.4 ms, correlation 0.997 |
+| Extrinsic | Hand-eye yaw −75.8 ± 0.9°, against −85.4° estimated on `ugv_parking02` |
+| World to map | Best candidate yaw −72.95°: 49.5% inliers within 0.3 m, 31.4% at a 5 m shift, 24.8% at 20 m. A second distinct candidate (73°) scored 16.6%; four near-duplicates of a third were skipped. |
+
+This alignment discriminates weakly, so before labelling I checked the ground
+truth's fit to the map frame by frame. The check produces no labels: it
+refines the ground-truth pose with GICP and measures coverage (every 3rd frame,
+106 frames):
+
+| Check | Result |
+| --- | --- |
+| Refinement converged | 106 of 106 frames |
+| Scan points within 0.5 m of the map | median 76% at the ground truth, 94% after refinement |
+| Correction (translation) | median 0.41 m, 90th percentile 0.90 m |
+| Correction (rotation) | median 1.8° |
+
+**The map covers the route, but the ground truth does not fit it within the
+label tolerance.**
+
+- In the sensor frame, pitch carries a constant +1.45 ± 0.44° offset. That
+  looks like an extrinsic error and could be corrected.
+- Yaw (std 1.7°) and translation (std 0.3–0.4 m per axis) vary from frame
+  to frame, as on Corridor02.
+
+Labelled now, this sequence would repeat Corridor02's confound, so it is held
+back. It stays unlabelled and unseen by any label decision.
