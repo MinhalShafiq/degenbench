@@ -4,7 +4,7 @@
 # separate, dated commit with its reason in the message, and results must be
 # reported against the version that was in force when they were produced.
 
-version: 6
+version: 7
 
 # Version history
 # - 1 (2026-11-09): initial pre-registration.
@@ -54,6 +54,18 @@ version: 6
 #   unchanged. Floor01 moves to development (it motivated this change);
 #   SubT-MRS Corridor02 and FusionPortableV2 ugv_campus00 (the first Ouster
 #   sequence) become held out.
+# - 7 (2026-12-12): a GPU implementation of the same labels, and the test it
+#   must pass before it may replace the CPU labeler. Reason: labeling is the
+#   slowest step (hours per sequence on 12 CPU threads) and the dense 128-beam
+#   Ouster sequences are heavier still. The label definition is unchanged:
+#   same offsets (bit-identical draws), same solvers (small_gicp 1.0.0's
+#   point-to-plane ICP and GICP with its Levenberg-Marquardt loop, re-run
+#   batched on the GPU), same preprocessing and reference refinement (small_gicp
+#   itself), same second moment and thresholds. Fixed before the GPU labeler
+#   has produced a label on any real frame. Equivalence is measured on
+#   development sequences only; if it fails, the CPU labeler stays the
+#   reference and no GPU label is used. Every pass condition and both
+#   evaluation sets are unchanged.
 
 # ---------------------------------------------------------------------------
 # Label generation
@@ -87,6 +99,31 @@ labels:
   # same dimension and the largest principal angle between them (normalized
   # coordinates) is at most this.
   solver_agreement_max_principal_angle_deg: 15.0
+
+  # v7: implementations. The CPU labeler (labeler/tools/label_sequence) is
+  # the reference. The GPU labeler (labeler/gpu) may produce labels only after
+  # passing gpu_equivalence; it must first reproduce small_gicp.align (pose,
+  # convergence flag, iterations, inliers) on the synthetic scenes in
+  # labeler/gpu/tests.
+  implementation:
+    reference: cpu
+    gpu_equivalence:
+      # Compared frame by frame against existing CPU labels on development data:
+      # Laurel Caverns and Corridor01 v2 labels (shared GICP reference), and a
+      # CPU run with per-solver references (v6) on every 4th Corridor01 frame.
+      sequences:
+        - {sequence: subt_mrs/laurel_caverns_handheld3, reference: gicp}
+        - {sequence: subt_mrs/corridor01, reference: gicp}
+        - {sequence: subt_mrs/corridor01, reference: per_solver, every: 4}
+      # Per solver, the fraction of frames whose GPU and CPU labels have the
+      # same number of free directions and a largest principal angle of at
+      # most solver_agreement_max_principal_angle_deg. Each sequence and run
+      # must pass on its own.
+      min_label_match_rate: 0.95
+      # Fraction of frames with the same solvers_agree flag.
+      min_agreement_flag_match_rate: 0.95
+      # The sequence's solver-agreement rate may move by at most this much.
+      max_agreement_rate_change: 0.02
 
   # Release under the fallback (v3). Every frame keeps both solvers' results
   # and continuous errors; none is dropped.
