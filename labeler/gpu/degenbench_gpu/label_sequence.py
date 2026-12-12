@@ -91,7 +91,9 @@ def rotation_log(R: np.ndarray) -> np.ndarray:
 
 
 def pose_error(T_ref: np.ndarray, T: np.ndarray) -> np.ndarray:
-    E = np.linalg.inv(T_ref)[None] @ T
+    """T_ref (4, 4) or (B, 4, 4) against T (B, 4, 4): [translation; rotation vector]."""
+    inv = np.linalg.inv(T_ref)
+    E = (inv[None] if inv.ndim == 2 else inv) @ T
     return np.concatenate([E[:, :3, 3], rotation_log(E[:, :3, :3])], axis=1)
 
 
@@ -127,7 +129,24 @@ def max_principal_angle_deg(a: np.ndarray, b: np.ndarray) -> float:
     return math.degrees(math.atan2(s, c))
 
 
-def refine(map_cloud, map_tree, scan_cloud, T_init, solver: str, threads: int):
+def prepare(points: np.ndarray):
+    """C++ degenbench::prepare: small_gicp::preprocess_points with one thread.
+
+    The Python binding's preprocess_points always takes the parallel voxel
+    sampler, which keeps a slightly different point set (85480 vs 85421 on
+    Corridor01). Build it from the sequential pieces instead, as the C++ does.
+    """
+    cloud = small_gicp.voxelgrid_sampling(np.ascontiguousarray(points, dtype=np.float64), DOWNSAMPLING,
+                                          num_threads=1)
+    tree = small_gicp.KdTree(cloud, num_threads=1)
+    small_gicp.estimate_normals_covariances(cloud, tree, num_neighbors=NUM_NEIGHBORS, num_threads=1)
+    return cloud, tree
+
+
+def refine(map_cloud, map_tree, scan_cloud, T_init, solver: str, threads: int = 1):
+    """C++ refine_pose. Single-threaded by default: small_gicp's OpenMP reduction
+    sums in a run-dependent order, so with more threads the result differs in
+    its last bits from run to run (and can tip a borderline frame)."""
     T = T_init
     converged = True
     for d in (2.0 * MAX_CORR, MAX_CORR):
@@ -153,7 +172,8 @@ def main(argv=None) -> int:
     ap.add_argument("--coverage-distance", type=float, default=0.5)
     ap.add_argument("--every", type=int, default=1)
     ap.add_argument("--max-frames", type=int, default=0)
-    ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--threads", type=int, default=1,
+                    help="accepted for compatibility; refinement is single-threaded for reproducibility")
     ap.add_argument("--samples", type=int, default=200)
     ap.add_argument("--T-map-world")
     ap.add_argument("--no-refine", type=int, default=0)
@@ -171,7 +191,7 @@ def main(argv=None) -> int:
     if a.T_map_world:
         T_map_world = np.array(Path(a.T_map_world).read_text().split(), dtype=float).reshape(4, 4)
 
-    map_cloud, map_tree = small_gicp.preprocess_points(map_pts, DOWNSAMPLING, NUM_NEIGHBORS, 1)
+    map_cloud, map_tree = prepare(map_pts)
     index = MapIndex(np.asarray(map_cloud.points()), np.asarray(map_cloud.normals()),
                      np.asarray(map_cloud.covs()), MAX_CORR)
     engine = Engine(index, MAX_CORR, MAX_ITERATIONS)
@@ -216,14 +236,14 @@ def main(argv=None) -> int:
             if n_local < 100:
                 print(f"frame {idx}: only {n_local} map points nearby, skipped", file=sys.stderr)
                 continue
-            scan_cloud, _ = small_gicp.preprocess_points(scan.astype(np.float64), DOWNSAMPLING, NUM_NEIGHBORS, 1)
+            scan_cloud, _ = prepare(scan.astype(np.float64))
             if a.no_refine:
                 T_ref, ref_conv, ref_corr = T_gt, True, np.zeros(6)
             else:
-                T_ref, ref_conv, ref_corr = refine(map_cloud, map_tree, scan_cloud, T_gt, "GICP", a.threads)
+                T_ref, ref_conv, ref_corr = refine(map_cloud, map_tree, scan_cloud, T_gt, "GICP")
             T_icp, icp_conv, icp_corr = T_ref, ref_conv, ref_corr
             if per_solver:
-                T_icp, icp_conv, icp_corr = refine(map_cloud, map_tree, scan_cloud, T_gt, "PLANE_ICP", a.threads)
+                T_icp, icp_conv, icp_corr = refine(map_cloud, map_tree, scan_cloud, T_gt, "PLANE_ICP")
 
             gscan = Scan(np.asarray(scan_cloud.points()), np.asarray(scan_cloud.covs()))
             d2 = engine.nearest_sq(gscan, T_ref)
@@ -238,7 +258,7 @@ def main(argv=None) -> int:
                     refs.append(np.repeat(Tr[None], len(P), axis=0))
             T_fin, _, _, _ = engine.align(gscan, np.concatenate(inits), np.concatenate(modes))
             refs = np.concatenate(refs)
-            errs = np.concatenate([pose_error(refs[i], T_fin[i:i + 1]) for i in range(len(refs))])
+            errs = pose_error(refs, T_fin)
             n = a.samples
             labels = [frame_label(errs[j * n:(j + 1) * n]) for j in range(len(inits))]
             icp, gicp = labels[0], labels[1]

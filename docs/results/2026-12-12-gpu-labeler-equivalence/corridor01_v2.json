@@ -1,0 +1,16 @@
+{
+ "frames_cpu": 277,
+ "frames_gpu": 277,
+ "frames_compared": 277,
+ "icp_label_match_rate": 1.0,
+ "icp_mismatched_frames": [],
+ "gicp_label_match_rate": 0.9963898916967509,
+ "gicp_mismatched_frames": [
+  112
+ ],
+ "agreement_flag_match_rate": 0.9963898916967509,
+ "agreement_rate_cpu": 0.8592057761732852,
+ "agreement_rate_gpu": 0.8628158844765343,
+ "thresholds_version": 7,
+ "result": "PASS"
+}

@@ -118,3 +118,17 @@ def test_batched_lm_matches_small_gicp(scene, solver, mode):
         exact += dt < 1e-6 and int(r.iterations) == int(iters[i])
     # Where the problem is well conditioned nearly every run is identical.
     assert exact >= (195 if name == "room" else 150), (name, solver, exact)
+
+
+def test_prepare_uses_sequential_voxel_sampling():
+    """The C++ labeler downsamples single-threaded; the binding's
+    preprocess_points always takes the parallel sampler, whose point set
+    differs (Corridor01: 85480 vs 85421 points). prepare() must match the C++."""
+    from degenbench_gpu.label_sequence import prepare
+
+    rng = np.random.default_rng(3)
+    pts = rng.uniform(-30, 30, (60000, 3))
+    cloud, _ = prepare(pts)
+    seq = small_gicp.voxelgrid_sampling(pts, 0.25, num_threads=1)
+    assert np.array_equal(np.asarray(cloud.points()), np.asarray(seq.points()))
+    assert np.isfinite(np.asarray(cloud.covs())).all()
