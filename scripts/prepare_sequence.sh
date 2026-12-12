@@ -6,6 +6,7 @@
 #   OUT=data/derived/floor01 BAGS="a.bag b.bag" TOPIC=/velodyne_packets \
 #     GT=data/subt_mrs/gt/floor01_traj MAP=data/subt_mrs/map/floor.pcd \
 #     [EXTRINSIC=handeye.yaml] [IMU_TOPIC=/imu/data] [THREADS=12] \
+#     [FRAMES_ARGS="--time-field time --time-scale 1"] \
 #     scripts/prepare_sequence.sh [frames|align|label|features|all]
 #
 # Decisions that depend on the data are not automated and are reported per
@@ -32,7 +33,7 @@ frames() {
   local extr=()
   [ -n "${EXTRINSIC:-}" ] && extr=(--extrinsic "${EXTRINSIC}")
   python3 -m degenbench_converters.extract_frames --bag ${BAGS} --topic "${TOPIC}" \
-    --gt "${gt}" --out "${OUT}/frames" --max-gt-gap 0.3 "${extr[@]}"
+    --gt "${gt}" --out "${OUT}/frames" --max-gt-gap 0.3 "${extr[@]}" ${FRAMES_ARGS:-}
 }
 
 align() {
