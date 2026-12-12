@@ -3,6 +3,33 @@
 Per-frame LiDAR registration degeneracy labels for public datasets. Labels only:
 the raw data must be downloaded from each dataset's own site.
 
+## v0.3 (2026-12-12): per-solver references (thresholds v6), adds SubT-MRS Corridor02 (held out)
+
+[v0.3](v0.3/subt_mrs) relabels the three earlier sequences under thresholds v6.
+Each solver is now probed around the ground truth refined with that same
+solver. Laurel Caverns, Corridor01 and Floor01 were labelled with the GPU
+labeler, which passed the thresholds-v7 equivalence test against the CPU
+labeler ([results](../docs/results/2026-12-12-gpu-labeler-equivalence.md)).
+Corridor02 comes from the CPU labeler, run before the GPU labeler existed.
+
+| Sequence | Role | Frames | Consensus | Disputed | Unreliable reference | Agreement | Consensus frames with free directions |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [Laurel Caverns](v0.3/subt_mrs/laurel_caverns_handheld3) | development | 946 | 817 | 120 | 9 | 87.2% | 29 |
+| [Corridor01](v0.3/subt_mrs/corridor01) | development | 277 | 227 | 19 | 31 | 92.3% | 30 |
+| [Floor01](v0.3/subt_mrs/floor01) | development | 413 | 315 | 74 | 24 | 81.0% | 4 |
+| [Corridor02](v0.3/subt_mrs/corridor02) | held out | 820 | 159 | 584 | 77 | 21.4% | 42 |
+
+**Corridor02's labels are not geometric.** Its ground truth drifts by up to
+about 2 m relative to the map. Its consensus free directions sit on the frames
+the ground truth fits worst, and every detector sees those frames as well
+constrained ([results](../docs/results/2026-12-12-subt-mrs-corridor02-held-out.md)).
+Do not use Corridor02 to evaluate detectors.
+
+**Laurel Caverns' consensus free labels remain unreliable,** as in v0.1.
+
+Corridor01 is currently the only sequence whose free labels are known to be
+geometric.
+
 ## v0.2 (2026-11-12): adds SubT-MRS Floor01 (held out under thresholds v5)
 
 [v0.2](v0.2/subt_mrs) contains the two v0.1 sequences, rebuilt with the same
@@ -112,7 +139,8 @@ Read the subspace match rate together with the F1 scores.
 Reference poses are not published: they derive from the dataset's ground
 truth. They are regenerated locally from the downloaded data, using the
 converters (`extract_frames`, `time_offset`, `handeye`, `map_align`) with the
-parameters in `meta.yaml`, followed by the labeler (`label_sequence`).
+parameters in `meta.yaml`, followed by the labeler (`label_sequence`, or from v0.3 the GPU labeler via
+`scripts/label_gpu.sh`, as `meta.yaml` records).
 `leaderboard/degenbench_leaderboard/release.py` builds the release
 directory and checks that its recomputed solver agreement matches the
 labeler's frame by frame.

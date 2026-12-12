@@ -52,5 +52,5 @@ preparation:
     - 0.0
     - 1.0
   T_map_world_method: 'map_align + refine_alignment: 86.9% inliers within 0.3 m (5 m shift 6.8%, 20 m shift 1.2%)'
-  labeler: label_sequence --crop-radius 40 --robustness 1 (map voxel 0.2 m, coverage distance 0.5 m)
+  labeler: GPU labeler (labeler/gpu, thresholds v7) --crop-radius 40 --robustness 1 --reference per-solver (map voxel 0.2 m, coverage distance 0.5 m)
 results: docs/results/2026-11-11-subt-mrs-corridor01-thresholds-v2.md

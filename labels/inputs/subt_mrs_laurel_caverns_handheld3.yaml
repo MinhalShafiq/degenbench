@@ -61,5 +61,5 @@ preparation:
     - 0.0
     - 1.0
   T_map_world_method: 'map_align + refine_alignment: 74.1% inliers within 0.3 m (5 m shift 20.6%, 20 m shift 3.1%)'
-  labeler: label_sequence --crop-radius 40 (map voxel 0.2 m, coverage distance 0.5 m)
+  labeler: GPU labeler (labeler/gpu, thresholds v7) --crop-radius 40 --reference per-solver (map voxel 0.2 m, coverage distance 0.5 m)
 results: docs/results/2026-11-10-subt-mrs-laurel-caverns.md

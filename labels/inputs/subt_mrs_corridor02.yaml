@@ -1,0 +1,56 @@
+dataset: subt_mrs
+sequence: corridor02
+role: held_out  # thresholds v6 and v7
+lidar: Velodyne VLP-16 (PointCloud2, per-point time in seconds)
+source:
+  bags:
+  - corridor02.bag
+  topic: /velodyne_points
+  ground_truth: challenge trajectory Corridor02 (SuperLoc, 6-DoF)
+  map: corridor02.pcd
+preparation:
+  frame_rate_hz: 1.0
+  deskew: true
+  min_range_m: 0.5
+  max_gt_gap_s: 0.3
+  frame_extraction: --time-field time --time-scale 1 (820 frames; 663 scans skipped at ground-truth gaps)
+  time_offset_s: 0.005463
+  time_offset_method: time_offset (gyro |w| vs ground-truth angular speed), peak correlation 0.975; t_bag = t_gt + offset
+  T_gt_lidar:
+  - - 1.0
+    - 0.0
+    - 0.0
+    - 0.0
+  - - 0.0
+    - 1.0
+    - 0.0
+    - 0.0
+  - - 0.0
+    - 0.0
+    - 1.0
+    - 0.0
+  - - 0.0
+    - 0.0
+    - 0.0
+    - 1.0
+  T_gt_lidar_method: identity, chosen by map fit (66.4% inliers within 0.3 m vs 21.5% for the hand-eye estimate, yaw -2.7 +- 2.5 deg)
+  T_map_world:
+  - - 0.843939433247
+    - -0.536437028236
+    - -0.00124408514289
+    - 177.050759948
+  - - 0.536432659335
+    - 0.84391722572
+    - 0.00661196877962
+    - 202.03302856
+  - - -0.00249700000058
+    - -0.00624746908615
+    - 0.999977366804
+    - -5.00853326502
+  - - 0
+    - 0
+    - 0
+    - 1
+  T_map_world_method: 'map_align + refine_alignment: 66.4% inliers within 0.3 m (5 m shift 45.6%, 20 m shift 28.4%)'
+  labeler: label_sequence (CPU) --crop-radius 40 --reference per-solver (map voxel 0.2 m, coverage distance 0.5 m); reproduced by the GPU labeler (agreement 20.5% vs 20.6%)
+results: docs/results/2026-12-12-subt-mrs-corridor02-held-out.md
