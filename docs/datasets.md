@@ -1,6 +1,6 @@
 # Datasets
 
-DegenBench uses five public datasets. None of their raw data is redistributed
+DegenBench uses six public datasets. None of their raw data is redistributed
 here: download each from its own source under its own terms. DegenBench
 publishes labels, scripts and converters only.
 
@@ -15,6 +15,7 @@ Access was checked on 2026-11-09.
 | GEODE | Google Drive / Baidu (`sysu`), no registration | Not stated | ROS 1 (β, γ), ROS 2 (α) | Stairs only (Leica RTC360); download not yet confirmed | Trajectory scoring; labels on stairs |
 | ENWIDE | ETH Research Collection, DOI [10.3929/ethz-c-000787551](https://doi.org/10.3929/ethz-c-000787551) | Not stated | ROS 1 | None | Trajectory scoring in the tunnel |
 | M3DGR | OneDrive / Alipan, SHA256 checksums | MIT | ROS 1 | None | Wheel fusion in corridors |
+| Newer College (2021 extension) | Hugging Face `ori-drs/newer_college_dataset`, no registration (added 2026-12-14) | CC BY-NC-SA 4.0 | ROS 1 | Leica BLK360: New College (1 cm / 5 cm `.ply`), Maths Institute (`.ply`); none for the mine | Labels (second LiDAR type) |
 
 Every dataset is reachable without a request form. Only M3DGR states a
 license, so all DegenBench outputs that derive from the others are labels and
@@ -177,6 +178,33 @@ Checked from the trajectory files in `groundtruth/traj/` on the Drive folder:
 | Wheel odometry | `/odom`, 20 Hz |
 
 Livox topics need `livox_ros_driver` message definitions to read.
+
+## Newer College (2021 multi-camera extension)
+
+- Site: <https://ori-drs.github.io/newer-college-dataset>; data:
+  <https://huggingface.co/datasets/ori-drs/newer_college_dataset>
+  (`2021-ouster-os0-128-alphasense/`). Papers: arXiv:2003.05691,
+  arXiv:2112.08854.
+- License: CC BY-NC-SA 4.0, for non-commercial academic use. DegenBench
+  labels for these sequences derive from the dataset, so they are released
+  under the same license, not Apache-2.0.
+- Sensors: handheld Ouster OS0-128 (10 Hz, `/os_cloud_node/points`) and an
+  Alphasense Core camera rig. Bags are 6-11 GB, mostly camera images.
+- Ground truth: every Ouster scan registered by ICP (libpointmatcher) to a
+  Leica BLK360 survey map, at 10 Hz, claimed to centimetre accuracy. Poses
+  are for the `base` frame. CSV columns: `sec, nsec, x, y, z, qx, qy, qz,
+  qw`. Because the ground truth comes from the same map the labels use, the
+  two agree by construction. That is why this dataset was added after the
+  SubT-MRS ground-truth drift
+  (docs/results/2026-12-12-subt-mrs-corridor02-held-out.md).
+- Extrinsics: `base` -> `os_sensor` is a translation of (-0.059, 0, 0.051) m
+  with no rotation (<https://github.com/ori-drs/halo_description>,
+  `urdf/halo.urdf`). Ouster's `lidar_to_sensor_transform` is a 180 deg yaw
+  plus 36.18 mm in z (`beam_intrinsics_os0-128.json`).
+- Sequences: Collection 1 (Quad-Easy, Quad-Medium, Quad-Hard, Stairs);
+  Collection 2 (Cloister, Park); Collection 3 (Maths-Easy, -Medium, -Hard);
+  Collection 4 (underground mine, Easy/Medium/Hard, no survey map, so not
+  usable for labels).
 
 ## Effect on the plan
 

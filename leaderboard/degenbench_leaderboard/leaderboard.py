@@ -7,7 +7,10 @@
 
 Each sequence's role (development or held_out) comes from the thresholds file
 in force (labels.evaluation), never from the release: a sequence that has been
-held out once becomes development in later rounds.
+held out once becomes development in later rounds. From thresholds v8 a
+sequence must also pass admission (median reference correction at most the
+label threshold) to be used for calibration; every sequence is still scored,
+and the result records whether it was admitted.
 Features come from `detector_features`, run with the parameters in meta.yaml;
 their reference poses are checked against the labels frame by frame.
 """
@@ -52,6 +55,20 @@ def sequence_role(config: dict[str, Any], name: str) -> str:
     if name in ev["held_out_sequences"]:
         return "held_out"
     raise ValueError(f"{name} is in neither evaluation set of thresholds version {config['version']}")
+
+
+def admission(labels_csv: Path, config: dict[str, Any]) -> dict[str, Any]:
+    """v8: the ground truth must fit the map within the label threshold.
+
+    Before v8 every sequence is admitted.
+    """
+    import csv
+    corr = [float(r["refine_trans_m"]) for r in csv.DictReader(open(labels_csv, encoding="utf-8"))]
+    median = float(np.median(corr))
+    ev = thresholds.get(config, "labels.evaluation")
+    bound = ev.get("admission", {}).get("max_median_reference_correction_m")
+    return {"median_reference_correction_m": median, "bound_m": bound,
+            "admitted": bound is None or median <= bound}
 
 
 def predictions(det: Detector, feats: dict[int, Features], tau: float) -> dict[int, np.ndarray]:
@@ -116,15 +133,18 @@ def main(argv: list[str] | None = None) -> int:
         check = check_reference(frames, Path(release_dir) / "labels.csv", feats)
         name = f"{meta['dataset']}/{meta['sequence']}"
         role = sequence_role(config, name)
-        seqs.append({"name": name, "role": role, "frames": frames, "feats": feats, "check": check})
-        print(f"{name} ({role}): reference check {check}", file=sys.stderr)
+        adm = admission(Path(release_dir) / "labels.csv", config)
+        seqs.append({"name": name, "role": role, "frames": frames, "feats": feats, "check": check,
+                     "admission": adm})
+        print(f"{name} ({role}, admitted {adm['admitted']}): reference check {check}", file=sys.stderr)
 
-    dev = [(s["frames"], s["feats"]) for s in seqs if s["role"] == "development"]
+    dev = [(s["frames"], s["feats"]) for s in seqs if s["role"] == "development" and s["admission"]["admitted"]]
     if not dev:
-        raise SystemExit("no development sequence given: calibration needs one")
+        raise SystemExit("no admitted development sequence given: calibration needs one")
     result: dict[str, Any] = {
         "thresholds_version": config["version"],
-        "sequences": {s["name"]: {"role": s["role"], "reference_check": s["check"]} for s in seqs},
+        "sequences": {s["name"]: {"role": s["role"], "admission": s["admission"], "reference_check": s["check"]}
+                      for s in seqs},
         "detectors": {},
     }
     for name, det in DETECTORS.items():

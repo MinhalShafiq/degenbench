@@ -4,7 +4,7 @@
 # separate, dated commit with its reason in the message, and results must be
 # reported against the version that was in force when they were produced.
 
-version: 7
+version: 8
 
 # Version history
 # - 1 (2026-11-09): initial pre-registration.
@@ -66,6 +66,26 @@ version: 7
 #   development sequences only; if it fails, the CPU labeler stays the
 #   reference and no GPU label is used. Every pass condition and both
 #   evaluation sets are unchanged.
+# - 8 (2026-12-14): Newer College (2021 extension, Ouster OS0-128) and an
+#   admission check on ground-truth quality. Fixed before any Newer College
+#   data has been processed (only the ground-truth CSVs' format was read).
+#   Reason: held-out rounds 2 and 3 failed on ground truth rather than on
+#   geometry. Corridor02's ground truth drifts up to ~2 m from its map, and
+#   its consensus free labels are drift artefacts
+#   (docs/results/2026-12-12-subt-mrs-corridor02-held-out.md). Newer College's
+#   ground truth is ICP of every scan against the same Leica survey map that
+#   the labels use, so the two agree by construction.
+#   Admission: a sequence counts toward calibration and pass/fail only if
+#   the median size of its reference refinement (ground truth -> map) is at
+#   most the label's own translation threshold, 0.10 m. A ground truth that
+#   must move further than the threshold cannot support labels at that
+#   threshold. The bound is the label threshold, not a fitted value. On the
+#   sequences already processed it admits Floor01 (0.053 m) and Corridor01
+#   (0.067 m) and excludes Laurel Caverns (0.182 m), ugv_campus00 (0.41 m)
+#   and Corridor02 (0.529 m). Those sequences informed the rule, so its
+#   effect on them is a development result only. Excluded sequences stay in
+#   releases, flagged. Label definition, offsets, thresholds and every pass
+#   condition are unchanged.
 
 # ---------------------------------------------------------------------------
 # Label generation
@@ -85,10 +105,29 @@ labels:
     max_offset_trans_m: 0.5
     max_offset_rot_deg: 5.0
   evaluation:
-    development_sequences: [subt_mrs/laurel_caverns_handheld3, subt_mrs/corridor01, subt_mrs/floor01]
-    held_out_sequences: [subt_mrs/corridor02, fusionportable_v2/ugv_campus00]
+    development_sequences:
+      - subt_mrs/laurel_caverns_handheld3
+      - subt_mrs/corridor01
+      - subt_mrs/floor01
+      - subt_mrs/corridor02          # held out in v6-v7 (failed: ground-truth drift)
+      - newer_college/quad_easy
+      - newer_college/quad_medium
+      - newer_college/math_easy
+    held_out_sequences:
+      - newer_college/stairs
+      - newer_college/cloister
+      - newer_college/quad_hard
+      - newer_college/math_medium
+      - newer_college/math_hard
+      - fusionportable_v2/ugv_campus00   # unlabelled; fails admission on its pre-label check
+    # v8: a sequence is admitted when the median translation of its reference
+    # refinement is at most this (the label's trans threshold). Only admitted
+    # sequences are used for calibration and count toward pass conditions.
+    admission:
+      max_median_reference_correction_m: 0.10
     # Earlier rounds, for the record: v2-v4 held out subt_mrs/corridor01;
-    # v5 held out subt_mrs/floor01 (and subt_mrs/corridor02, not yet run).
+    # v5 held out subt_mrs/floor01 (and subt_mrs/corridor02, not yet run);
+    # v6-v7 held out subt_mrs/corridor02 and fusionportable_v2/ugv_campus00.
   # A direction is degenerate when the RMS final registration error along it,
   # in threshold-normalized coordinates (t / 0.10 m, r / 2 deg), exceeds 1.
   degeneracy_threshold:
@@ -182,7 +221,7 @@ leaderboard:
       published: [0.01]
   calibration:
     # One scalar per detector (X-ICP: a common scale on kappa), chosen on the
-    # consensus frames of the development sequences only, then frozen and
+    # consensus frames of the admitted development sequences only (v8), then frozen and
     # applied unchanged to held-out sequences.
     sequences: development
     objective: per_direction_micro_f1

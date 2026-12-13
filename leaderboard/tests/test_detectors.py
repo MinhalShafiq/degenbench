@@ -90,3 +90,15 @@ def test_roles_come_from_the_thresholds_in_force():
     assert sequence_role(config, held[0]) == "held_out"
     with pytest.raises(ValueError):
         sequence_role(config, "nowhere/none")
+
+
+def test_admission_bound_is_the_label_threshold(tmp_path):
+    from degenbench_leaderboard import thresholds
+    from degenbench_leaderboard.leaderboard import admission
+    config = thresholds.load()
+    bound = config["labels"]["evaluation"]["admission"]["max_median_reference_correction_m"]
+    assert bound == config["labels"]["degeneracy_threshold"]["trans_m"]
+    for corr, admitted in (([0.02, 0.05, 0.30], True), ([0.05, 0.2, 0.3], False)):
+        p = tmp_path / f"labels_{admitted}.csv"
+        p.write_text("index,refine_trans_m\n" + "".join(f"{i},{c}\n" for i, c in enumerate(corr)))
+        assert admission(p, config)["admitted"] is admitted
