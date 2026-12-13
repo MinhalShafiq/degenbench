@@ -70,6 +70,7 @@ std::vector<Eigen::Vector3d> read_bin_points(const std::string& path) {
 }
 
 std::vector<Eigen::Vector3d> read_pcd(const std::string& path) {
+  if (path.size() >= 4 && path.compare(path.size() - 4, 4, ".ply") == 0) return read_ply(path);
   auto f = open_or_throw(path, std::ios::binary);
   std::vector<std::string> fields;
   std::vector<int> sizes, counts;
@@ -176,6 +177,89 @@ std::vector<Eigen::Vector3d> read_pcd(const std::string& path) {
     throw std::runtime_error(path + ": unsupported PCD DATA '" + data + "'");
   }
   if (pts.size() != points) throw std::runtime_error(path + ": fewer points than header says");
+  return pts;
+}
+
+std::vector<Eigen::Vector3d> read_ply(const std::string& path) {
+  auto f = open_or_throw(path, std::ios::binary);
+  std::string line, format;
+  size_t vertices = 0;
+  bool in_vertex = false, seen_vertex = false;
+  struct Prop { std::string name; int size; char kind; };  // kind: 'f' float, 'i' signed, 'u' unsigned
+  std::vector<Prop> props;
+  auto type_of = [&](const std::string& t) -> std::pair<int, char> {
+    if (t == "char" || t == "int8") return {1, 'i'};
+    if (t == "uchar" || t == "uint8") return {1, 'u'};
+    if (t == "short" || t == "int16") return {2, 'i'};
+    if (t == "ushort" || t == "uint16") return {2, 'u'};
+    if (t == "int" || t == "int32") return {4, 'i'};
+    if (t == "uint" || t == "uint32") return {4, 'u'};
+    if (t == "float" || t == "float32") return {4, 'f'};
+    if (t == "double" || t == "float64") return {8, 'f'};
+    throw std::runtime_error(path + ": unsupported PLY type " + t);
+  };
+  std::getline(f, line);
+  if (line.rfind("ply", 0) != 0) throw std::runtime_error(path + ": not a PLY file");
+  while (std::getline(f, line)) {
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    std::istringstream is(line);
+    is.imbue(std::locale::classic());
+    std::string key;
+    is >> key;
+    if (key == "format") { is >> format; }
+    else if (key == "element") {
+      std::string name;
+      size_t n;
+      is >> name >> n;
+      in_vertex = name == "vertex";
+      if (in_vertex) { vertices = n; seen_vertex = true; }
+      else if (!seen_vertex) throw std::runtime_error(path + ": PLY element before vertex not supported");
+    } else if (key == "property" && in_vertex) {
+      std::string type, name;
+      is >> type;
+      if (type == "list") throw std::runtime_error(path + ": list property in vertex element");
+      is >> name;
+      const auto [size, kind] = type_of(type);
+      props.push_back({name, size, kind});
+    } else if (key == "end_header") {
+      break;
+    }
+  }
+  int xyz[3] = {-1, -1, -1};
+  std::vector<int> offset(props.size());
+  int stride = 0;
+  for (size_t i = 0; i < props.size(); ++i) {
+    offset[i] = stride;
+    stride += props[i].size;
+    for (int a = 0; a < 3; ++a)
+      if (props[i].name == std::string(1, "xyz"[a])) xyz[a] = static_cast<int>(i);
+  }
+  for (int a = 0; a < 3; ++a)
+    if (xyz[a] < 0 || props[xyz[a]].kind != 'f') throw std::runtime_error(path + ": PLY needs float x, y, z");
+  std::vector<Eigen::Vector3d> pts(vertices);
+  if (format == "ascii") {
+    for (size_t p = 0; p < vertices; ++p) {
+      if (!std::getline(f, line)) throw std::runtime_error(path + ": fewer vertices than header says");
+      std::istringstream is(line);
+      is.imbue(std::locale::classic());
+      std::vector<double> vals(props.size());
+      for (auto& v : vals) is >> v;
+      if (!is) throw std::runtime_error(path + ": short ASCII vertex");
+      pts[p] = Eigen::Vector3d(vals[xyz[0]], vals[xyz[1]], vals[xyz[2]]);
+    }
+  } else if (format == "binary_little_endian") {
+    std::vector<char> buf(static_cast<size_t>(stride) * vertices);
+    f.read(buf.data(), static_cast<std::streamsize>(buf.size()));
+    if (static_cast<size_t>(f.gcount()) != buf.size()) throw std::runtime_error(path + ": truncated");
+    for (size_t p = 0; p < vertices; ++p)
+      for (int a = 0; a < 3; ++a) {
+        const char* src = buf.data() + p * stride + offset[xyz[a]];
+        if (props[xyz[a]].size == 4) { float x; std::memcpy(&x, src, 4); pts[p][a] = x; }
+        else { double x; std::memcpy(&x, src, 8); pts[p][a] = x; }
+      }
+  } else {
+    throw std::runtime_error(path + ": unsupported PLY format '" + format + "'");
+  }
   return pts;
 }
 

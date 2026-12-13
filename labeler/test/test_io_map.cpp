@@ -37,6 +37,35 @@ TEST(Pcd, BinaryRoundTrip) {
   expect_points_eq(read_pcd((dir / "a.pcd").string()), sample_points());
 }
 
+TEST(Ply, BinaryLittleEndianWithExtraPropertiesAndFaces) {
+  const auto dir = temp_dir("ply_bin");
+  const auto pts = sample_points();
+  {
+    std::ofstream f(dir / "a.ply", std::ios::binary);
+    f << "ply\nformat binary_little_endian 1.0\ncomment test\nelement vertex " << pts.size()
+      << "\nproperty double x\nproperty double y\nproperty double z\nproperty uchar red\n"
+      << "property float intensity\nelement face 0\nproperty list uchar int vertex_indices\nend_header\n";
+    for (const auto& p : pts) {
+      f.write(reinterpret_cast<const char*>(p.data()), 24);
+      const unsigned char r = 7;
+      const float i = 0.5f;
+      f.write(reinterpret_cast<const char*>(&r), 1);
+      f.write(reinterpret_cast<const char*>(&i), 4);
+    }
+  }
+  expect_points_eq(read_pcd((dir / "a.ply").string()), pts);
+}
+
+TEST(Ply, AsciiFloat) {
+  const auto dir = temp_dir("ply_ascii");
+  {
+    std::ofstream f(dir / "a.ply");
+    f << "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\n"
+      << "property float z\nend_header\n1.5 -2.25 3\n0 0 0\n-100.125 42.5 7.75\n";
+  }
+  expect_points_eq(read_ply((dir / "a.ply").string()), sample_points());
+}
+
 TEST(Pcd, AsciiWithExtraFields) {
   const auto dir = temp_dir("pcd_ascii");
   std::ofstream f(dir / "a.pcd");

@@ -23,8 +23,14 @@ std::vector<FrameRecord> read_frames_csv(const std::string& path);
 std::vector<Eigen::Vector3d> read_bin_points(const std::string& path);
 
 /// Read x, y, z from a PCD file (ascii, binary or binary_compressed; float32 or
-/// float64 fields). Other fields are skipped.
+/// float64 fields). Other fields are skipped. A path ending in .ply is read
+/// with read_ply, so every map-reading tool accepts both formats.
 std::vector<Eigen::Vector3d> read_pcd(const std::string& path);
+
+/// Read x, y, z of the vertex element of a PLY file (ascii or
+/// binary_little_endian; float or double coordinates; other vertex properties
+/// skipped; elements after the vertex element ignored).
+std::vector<Eigen::Vector3d> read_ply(const std::string& path);
 
 /// LZF decompression as used by PCD binary_compressed. Throws on corrupt input
 /// or if the output is not exactly `expected_size` bytes.
