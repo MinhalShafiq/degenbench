@@ -4,7 +4,7 @@
 # separate, dated commit with its reason in the message, and results must be
 # reported against the version that was in force when they were produced.
 
-version: 8
+version: 9
 
 # Version history
 # - 1 (2026-11-09): initial pre-registration.
@@ -86,6 +86,27 @@ version: 8
 #   effect on them is a development result only. Excluded sequences stay in
 #   releases, flagged. Label definition, offsets, thresholds and every pass
 #   condition are unchanged.
+# - 9 (2026-12-14): Oxford Spires (Hesai QT64) and GEODE stairs (Velodyne
+#   VLP-16, Ouster OS1-64). Fixed before any data from either has been
+#   processed (only file listings, documentation and one ground-truth file's
+#   format were read). Reason: round 4 passed the label condition on Newer
+#   College, but every frame there is fully constrained
+#   (docs/results/2026-12-14-newer-college-held-out.md), so recall is
+#   unmeasured on held-out data and the leaderboard has two admitted datasets
+#   of the three it needs. Both new datasets register their ground truth
+#   against a terrestrial-laser-scanner survey map that is released with
+#   them: Oxford Spires by ICP of every undistorted scan to a Leica RTC360
+#   map (same group and pipeline as Newer College), GEODE stairs by
+#   localization against a Leica RTC360 map. GEODE stairs is the only
+#   survey-mapped sequence found whose authors report a free direction.
+#   Oxford Spires: the 12 sequences with both a ground-truth trajectory and a
+#   merged site map (Bodleian lacks a merged map; Christ Church 01, Keble 01
+#   and Blenheim 03-04 lack ground truth). One development sequence per site
+#   except Christ Church, which stays entirely unseen. GEODE: Stairs_Alpha and
+#   Stairs_Beta are held out; Stairs_Gamma has no usable ground truth per its
+#   authors and is not used. Newer College's held-out sequences of v8 have
+#   now been used and become development sequences. Labels, offsets,
+#   thresholds, the admission bound and every pass condition are unchanged.
 
 # ---------------------------------------------------------------------------
 # Label generation
@@ -113,12 +134,26 @@ labels:
       - newer_college/quad_easy
       - newer_college/quad_medium
       - newer_college/math_easy
+      - newer_college/stairs         # held out in v8
+      - newer_college/cloister       # held out in v8
+      - newer_college/quad_hard      # held out in v8
+      - newer_college/math_medium    # held out in v8
+      - newer_college/math_hard      # held out in v8
+      - oxford_spires/keble_college_02
+      - oxford_spires/observatory_quarter_01
+      - oxford_spires/blenheim_palace_01
     held_out_sequences:
-      - newer_college/stairs
-      - newer_college/cloister
-      - newer_college/quad_hard
-      - newer_college/math_medium
-      - newer_college/math_hard
+      - oxford_spires/keble_college_03
+      - oxford_spires/keble_college_04
+      - oxford_spires/keble_college_05
+      - oxford_spires/observatory_quarter_02
+      - oxford_spires/blenheim_palace_02
+      - oxford_spires/blenheim_palace_05
+      - oxford_spires/christ_church_02
+      - oxford_spires/christ_church_03
+      - oxford_spires/christ_church_05
+      - geode/stairs_alpha               # VLP-16
+      - geode/stairs_beta                # OS1-64
       - fusionportable_v2/ugv_campus00   # unlabelled; fails admission on its pre-label check
     # v8: a sequence is admitted when the median translation of its reference
     # refinement is at most this (the label's trans threshold). Only admitted
@@ -127,7 +162,8 @@ labels:
       max_median_reference_correction_m: 0.10
     # Earlier rounds, for the record: v2-v4 held out subt_mrs/corridor01;
     # v5 held out subt_mrs/floor01 (and subt_mrs/corridor02, not yet run);
-    # v6-v7 held out subt_mrs/corridor02 and fusionportable_v2/ugv_campus00.
+    # v6-v7 held out subt_mrs/corridor02 and fusionportable_v2/ugv_campus00;
+    # v8 held out newer_college/{stairs,cloister,quad_hard,math_medium,math_hard}.
   # A direction is degenerate when the RMS final registration error along it,
   # in threshold-normalized coordinates (t / 0.10 m, r / 2 deg), exceeds 1.
   degeneracy_threshold:
