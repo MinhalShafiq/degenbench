@@ -46,7 +46,12 @@ collection's development sequences.
   Quad-Easy (188 frames). Stored in
   `labels/inputs/newer_college_extrinsics/collection1.yaml`.
 - **Collection 3** (Maths-Easy, Maths-Medium, Maths-Hard): estimated on
-  Maths-Easy, once downloaded, by the same script.
+  Maths-Easy (205 frames) by the same script, before any Maths held-out
+  sequence was processed. Stored in
+  `labels/inputs/newer_college_extrinsics/collection3.yaml`. The mean
+  correction is (+0.7, +0.3, -4.5) cm and (+0.03, 0.00, +0.01) deg, with std
+  (3.7, 2.2, 2.2) cm and (0.26, 0.33, 0.48) deg. That differs from
+  Collection 1: the recordings are three months apart (April vs July 2021).
 - **Collection 2** (Cloister) has no development sequence. It is the same
   device, so it uses the Collection 1 value.
 
