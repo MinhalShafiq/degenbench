@@ -1,0 +1,96 @@
+dataset: newer_college
+sequence: math_hard
+role: held_out
+license: CC BY-NC-SA 4.0 (labels derive from the dataset and carry its license)
+lidar: Ouster OS0-128 (PointCloud2, os_sensor frame, per-point t in ns)
+source:
+  release: Newer College 2021 multi-camera extension (Hugging Face ori-drs/newer_college_dataset)
+  bags:
+  - 2021-04-07-13-58-54_0-math-hard.bag
+  - 2021-04-07-14-02-18_1-math-hard.bag
+  topic: /os_cloud_node/points
+  ground_truth: gt_state_hard.csv (ICP to the Leica BLK360 map, base frame)
+  map: maths-institute.ply
+preparation:
+  frame_rate_hz: 1.0
+  deskew: true
+  max_gt_gap_s: 0.3
+  frames: 232 (of 2440 scans; 2 skipped at ground-truth gaps)
+  time_offset_s: 0.0
+  time_offset_method: 'none: the ground truth is the ICP pose of these scans'
+  T_gt_lidar:
+  - - 0.999999967705071
+    - -0.00025096644153039865
+    - 4.0071213766877975e-05
+    - -0.05157312327175108
+  - - 0.0002509850388706659
+    - 0.9999998604936312
+    - -0.0004647786873367238
+    - 0.0027788702904202383
+  - - -3.995456432339315e-05
+    - 0.000464788729601877
+    - 0.9999998911875289
+    - 0.006385382053622719
+  - - 0.0
+    - 0.0
+    - 0.0
+    - 1.0
+  T_gt_lidar_method: 'collection3: URDF base->os_sensor composed with the mean reference
+    correction on the collection''s development sequence (docs/results/2026-12-14-newer-college-preparation.md)'
+  T_map_world:
+  - - 1.0
+    - 0
+    - 0
+    - 0
+  - - 0
+    - 1.0
+    - 0
+    - 0
+  - - 0
+    - 0
+    - 1.0
+    - 0
+  - - 0
+    - 0
+    - 0
+    - 1.0
+  T_map_world_method: 'identity: the ground truth is in the survey-map frame'
+  labeler: GPU labeler (labeler/gpu, thresholds v7) --crop-radius 40 --robustness
+    1 --reference per-solver (map voxel 0.2 m, coverage distance 0.5 m)
+  median_reference_correction_m: 0.1084
+results: docs/results/2026-12-14-newer-college-held-out.md
+thresholds_version: 8
+label_definition:
+  monte_carlo:
+    num_samples: 200
+    frame_rate_hz: 1.0
+    max_offset_trans_m: 0.2
+    max_offset_rot_deg: 4.0
+    reference: per_solver
+  degeneracy_threshold:
+    trans_m: 0.1
+    rot_deg: 2.0
+  solvers:
+  - point_to_plane_icp
+  - gicp
+  solver_agreement_max_principal_angle_deg: 15.0
+  release:
+    frame_status:
+      consensus: reference refinement converged and the solvers agree
+      disputed: reference refinement converged and the solvers disagree
+      unreliable_reference: reference refinement did not converge
+    consensus_subspace: mean_projector_top_k
+    axis_free_min_projection: 0.5
+release_tool_commit: 47c345f04b96d19c8262c23a041991b520932622
+summary:
+  frames: 232
+  status_counts:
+    consensus: 232
+    disputed: 0
+    unreliable_reference: 0
+  solver_agreement_rate: 1.0
+  consensus_k_counts:
+    0: 232
+files:
+  labels.csv: 05b601f9a6f7eb76164d8833c4bf3f3ae2c0bedf105cd6968148e3d7767b9f69
+  subspaces.csv: a5fb667de4e153cd8ce49637476041a369ca3bc98cb1aba39c35ff385ee8095e

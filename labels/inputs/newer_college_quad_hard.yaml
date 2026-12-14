@@ -1,0 +1,60 @@
+dataset: newer_college
+sequence: quad_hard
+role: held_out
+license: CC BY-NC-SA 4.0 (labels derive from the dataset and carry its license)
+lidar: Ouster OS0-128 (PointCloud2, os_sensor frame, per-point t in ns)
+source:
+  release: Newer College 2021 multi-camera extension (Hugging Face ori-drs/newer_college_dataset)
+  bags:
+  - 2021-07-01-11-35-14_0-quad-hard.bag
+  topic: /os_cloud_node/points
+  ground_truth: gt-nc-quad-hard.csv (ICP to the Leica BLK360 map, base frame)
+  map: new-college-combined-5cm-v2.ply
+preparation:
+  frame_rate_hz: 1.0
+  deskew: true
+  max_gt_gap_s: 0.3
+  frames: 178 (of 1880 scans; 1 skipped at ground-truth gaps)
+  time_offset_s: 0.0
+  time_offset_method: 'none: the ground truth is the ICP pose of these scans'
+  T_gt_lidar:
+  - - 0.99990730308623
+    - 0.0009188198070585626
+    - 0.013584587037681072
+    - -0.008466180505006922
+  - - -0.0009506005814066417
+    - 0.9999968262606677
+    - 0.002333201047229968
+    - -0.01057162534622397
+  - - -0.01358240013240683
+    - -0.0023458982830298777
+    - 0.9999050030717362
+    - 0.1060723631788949
+  - - 0.0
+    - 0.0
+    - 0.0
+    - 1.0
+  T_gt_lidar_method: 'collection1: URDF base->os_sensor composed with the mean reference
+    correction on the collection''s development sequence (docs/results/2026-12-14-newer-college-preparation.md)'
+  T_map_world:
+  - - 1.0
+    - 0
+    - 0
+    - 0
+  - - 0
+    - 1.0
+    - 0
+    - 0
+  - - 0
+    - 0
+    - 1.0
+    - 0
+  - - 0
+    - 0
+    - 0
+    - 1.0
+  T_map_world_method: 'identity: the ground truth is in the survey-map frame'
+  labeler: GPU labeler (labeler/gpu, thresholds v7) --crop-radius 40 --robustness
+    1 --reference per-solver (map voxel 0.2 m, coverage distance 0.5 m)
+  median_reference_correction_m: 0.0347
+results: docs/results/2026-12-14-newer-college-held-out.md

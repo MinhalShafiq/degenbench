@@ -3,6 +3,38 @@
 Per-frame LiDAR registration degeneracy labels for public datasets. Labels only:
 the raw data must be downloaded from each dataset's own site.
 
+## v0.4 (2026-12-14): adds Newer College (Ouster OS0-128), admission check (thresholds v8)
+
+[v0.4](v0.4) contains the four SubT-MRS sequences of v0.3, unchanged, plus
+eight Newer College sequences
+([results](../docs/results/2026-12-14-newer-college-held-out.md)).
+
+**Newer College labels are CC BY-NC-SA 4.0, the dataset's own license,** not
+Apache-2.0: they derive from the dataset.
+
+A sequence is **admitted** when its median reference correction (ground truth
+to map) is at most 0.10 m. Only admitted sequences count toward calibration
+and pass conditions.
+
+| Sequence | Role | Frames | Admitted | Agreement | Consensus frames with free directions |
+| --- | --- | --- | --- | --- | --- |
+| [SubT-MRS Laurel Caverns](v0.4/subt_mrs/laurel_caverns_handheld3) | development | 946 | no (0.182 m) | 87.2% | 29 |
+| [SubT-MRS Corridor01](v0.4/subt_mrs/corridor01) | development | 277 | yes | 92.3% | 30 |
+| [SubT-MRS Floor01](v0.4/subt_mrs/floor01) | development | 413 | yes | 81.0% | 4 |
+| [SubT-MRS Corridor02](v0.4/subt_mrs/corridor02) | development | 820 | no (0.529 m) | 21.4% | 42 |
+| [Newer College Quad-Easy](v0.4/newer_college/quad_easy) | development | 188 | yes | 100% | 0 |
+| [Newer College Quad-Medium](v0.4/newer_college/quad_medium) | development | 182 | yes | 98.9% | 0 |
+| [Newer College Maths-Easy](v0.4/newer_college/math_easy) | development | 205 | yes | 100% | 0 |
+| [Newer College Quad-Hard](v0.4/newer_college/quad_hard) | held out | 178 | yes | 98.9% | 0 |
+| [Newer College Cloister](v0.4/newer_college/cloister) | held out | 266 | yes | 100% | 0 |
+| [Newer College Maths-Medium](v0.4/newer_college/math_medium) | held out | 167 | yes | 100% | 0 |
+| [Newer College Maths-Hard](v0.4/newer_college/math_hard) | held out | 232 | no (0.108 m) | 100% | 0 |
+| [Newer College Stairs](v0.4/newer_college/stairs) | held out | 113 | no (2.695 m; map lacks the stairwell) | 18.6% | 0 |
+
+**Every Newer College frame is fully constrained.** These sequences test
+label agreement and detector false alarms. They do not test whether a
+detector catches degeneracy.
+
 ## v0.3 (2026-12-12): per-solver references (thresholds v6), adds SubT-MRS Corridor02 (held out)
 
 [v0.3](v0.3/subt_mrs) relabels the three earlier sequences under thresholds v6.
